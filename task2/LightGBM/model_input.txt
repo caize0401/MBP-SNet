@@ -1,0 +1,15 @@
+Trajectory Derived Features
+Feature Name	Feature Description
+Normalized Trajectory Length	Total trajectory length divided by the total trajectory duration
+Normalized Trajectory Net Distance	Straight-line distance from the trajectory start point to end point divided by the total duration
+Normalized Trajectory Convex Hull Area	Coverage area of the trajectory convex hull divided by the trajectory duration
+Total SOG Variation	Sum of absolute differences of SOG between consecutive position reports, divided by the total duration
+Total COG Variation	Sum of COG differences between consecutive position reports, divided by the total duration
+Total Absolute COG Variation	Sum of absolute differences of COG between consecutive position reports, divided by the total duration
+Average COG	Mean value of COG throughout the entire trajectory
+Average SOG	Mean value of SOG throughout the entire trajectory
+COG Variance	Variance of COG throughout the entire trajectory
+SOG Variance	Variance of SOG throughout the entire trajectory
+All fields in the NPZ file have been normalized combined with the ship domain, except for time_interval. The total duration mentioned in the table can be obtained by accumulating all Time_interval_soft_handover_norm values of the corresponding sample, which is also defined as the normalized time. The duration between two consecutive position points corresponds to the Time_interval_soft_handover_norm value of the latter point between the two adjacent points.
+Position Report Rules
+For each sample, find the position report (longitude, latitude, sog, cog, Time_interval_soft_handover_norm) closest to 00:00:00 GMT every day. If the position parameter is missing in the sample data, replace it with the middle trajectory point of the sample. For example, select the 32nd point as the substitute when the trajectory length is 64.

@@ -1,0 +1,19 @@
+The backbone network remains unchanged, still adopting multi-scale temporal convolution + lightweight trajectory self-attention, and outputting K behavioral prototypes as before.
+
+The total loss function is revised from the originalLtotal​=Ltriplet​+λ⋅Linter​toLtotal​=Lmetric​+λ⋅Lcover​.The original Linter​ (triplet loss plus inter-prototype regularization) is removed, while Lcover​ is newly added. Meanwhile, the logic of Ltriplet​ is fine-tuned and redefined as Lmetric​. The detailed formulation of the two revised loss functions is specified below.
+
+First, model the class behavioral prototypes with the dimension format (num_classes,K,D).num_classes denotes the number of categories with a default value of 7; K is the number of behavioral prototypes, defaulting to 4; D represents the feature dimension of each behavioral prototype.A learnable class prototype table is newly constructed:.All subsequent distance comparisons are performed between each sample and this class prototype table.
+
+To enhance inter-class separability, a metric learning loss based on Avg–Min distance is adopted.For a trajectory sample X with ground-truth label y, take any irrelevant class c=y. The metric loss is defined as:Lmetric​=max(0,d(X,y)−d(X,c)+β)where β is the margin hyper-parameter with a default value of 0.5.Specifically, each sample is compared with the prototypes of its own category to pull features closer, and compared with prototypes of any other category to push features farther apart.
+
+The Avg–Min distance metric strategy adopts the average minimum distance as the measurement criterion.Given a sample and a class prototype set, each behavioral prototype of the sample matches the nearest behavioral prototype within the target class, supporting many-to-one matching.
+
+
+Example:A sample s has four behavioral prototypes {Ps1​​,Ps2​​,Ps3​​,Ps4​​}, and class c has four class prototypes {Pc1​​,Pc2​​,Pc3​​,Pc4​​}.Ps1​​ calculates distances with all prototypes of class c and matches the nearest one (e.g., Pc3​​). The other three prototypes of the sample follow the same rule; for instance, Ps2​​ also matches Pc3​​ if it is the closest.
+
+The formulation of Lcover​ is:Lcover​=K(K−1)1​∑p=q​max(0,cos(pc(p)​,pc(q)​)−δ)where δ is the similarity threshold with a default value of 0.5.
+
+This loss is designed to avoid the degradation of multiple behavioral prototypes within the same category. A prototype coverage loss is introduced to encourage intra-class behavioral prototypes to maintain distinctiveness, and this constraint only acts on the prototype set inside each single category.
+During loss calculation, it is required to compute the divergence among the K internal behavioral prototypes of each category in the class prototype table. The cosine similarity of the included angle between every two distinct prototypes of the same category is calculated. Each prototype needs to be compared with the other K−1 prototypes, resulting in a total of K(K−1) computations. Therefore, the formula is normalized by K(K−1). Although each pair of prototypes is calculated twice in practice, the normalization still guarantees a correct mean value.
+In the training phase, the model optimizes the above composite loss function. It drives sample behavioral prototypes to aggregate toward the corresponding class behavioral prototypes in the metric space, enlarges the distance between samples and heterogeneous prototypes, and avoids class prototype degradation via the coverage constraint.
+In the testing phase, no additional classifier structure is required. Sample-level prediction is directly completed based on the Avg–Min distance between sample behavioral prototypes and all class behavioral prototypes.For vessel-level prediction, a voting mechanism is applied to the prediction results of multiple trajectory fragments under the same MMSI to obtain the final category determination of the vessel.

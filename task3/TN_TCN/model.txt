@@ -1,0 +1,5 @@
+Improvements over task2/TN:
+The Siamese network only uses TCN as the backbone, instead of the previous complex "multi-scale temporal convolution + lightweight trajectory self-attention".
+The model outputs a single feature vector as in a standard triplet Siamese network, without using multiple Prototypes.
+The loss function no longer includes λ·L_inter (Triplet Loss + inter-prototype regularization).
+In the testing phase, since there are no multiple Prototypes, simply compare the feature vector output by the test sample with the feature vectors in the pre-stored class feature library to find the closest class. The voting mechanism is still retained for vessels under the same MMSI.

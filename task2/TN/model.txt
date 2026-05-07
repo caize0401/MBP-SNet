@@ -1,0 +1,74 @@
+1. The backbone of the Triplet Network is Multi-Scale Temporal Convolution + Lightweight Trajectory Self-Attention
+1.1 Multi-Scale Implementation
+Parallel convolutional branches for multi-scale convolution (default = 3, adjustable via command-line arguments as an integer from 1 to 5).
+Convolutional kernel size options: {3, 9, 15, 21, 27}. Traverse sequentially based on the number of convolutional branches.
+Example: 3 branches → kernels {3, 9, 15}; 4 branches → kernels {3, 9, 15, 21}.
+1.2 Lightweight Trajectory Self-Attention
+Not a direct Transformer Encoder implementation; integrates local and global attention:
+Input: Output H from the Backbone (Multi-Scale TCN)
+Local feature H_local: 1D depthwise convolution + sigmoid gate
+Global feature H_global: Global average pooling followed by an MLP to generate weights (formally equivalent to SE block + temporal attention pooling)
+Final fused output:
+H_output = α·H_local + (1-α)·H_global, where α = 0.5
+1.3 Prototype Head (Core Innovation)
+Critical layer: does not directly pool into a single vector, but learns K behavior prototypes.
+Logic: Z = {z₁, z₂, ..., z_K}, z_k ∈ R^D
+Default K = 4, adjustable via parameters.
+2. Loss Function (Two Components)
+L_total = L_triplet + λ·L_inter
+(Triplet Loss + Inter-Prototype Regularization Loss)
+Default λ = 0 (no regularization), adjustable via command-line arguments.
+2.1 L_triplet (Prototype-aware Triplet Loss)
+L_triplet = E_(a,p,n)[ max( 0, d(z_a,z_p) − d(z_a,z_n) + m ) ]
+Each sample outputs K prototype vectors.
+(a,p,n) = (anchor, positive, negative)
+z = prototype embeddings from corresponding samples
+Default margin m = 0.5, adjustable via command-line arguments.
+Distance function d (minimum prototype distance):
+d(z_a,z_p) = min || z_a − z_p ||₂ (L2 distance)
+2.2 L_inter (Inter-Class Separation Regularization)
+For each class c ∈ C:
+Collect all prototypes of all samples in this class within a batch:
+Z_c = { z_{c,i,k} | i=1…N_c, k=1…K }
+Class center (mean):
+C_c = (1 / |Z_c|) · Σ z (z ∈ Z_c)
+Inter-class separation loss:
+L_inter = ( 1 / (C(C−1)) ) · Σ max( 0, δ − || C_c − C_c' ||₂ )
+where C_c ≠ C_c'
+Default δ = 1.0, adjustable via command-line arguments.
+3. Training Requirements
+3.1 Sampling Strategy & Triplet Construction
+Batch Construction
+Randomly select C classes; select P trajectories per class.
+batch_size = C × P
+Simplified setup:
+Fix C = 7 (7 total classes)
+P = batch_size / C
+Distribute remainders randomly (since 7 is indivisible):
+Example: batch_size = 32 → base 4 samples per class, add 1 extra to 4 random classes → distribution {4,4,4,5,5,5,5}
+Triplet Construction
+Anchor: Randomly selected sample
+Positive: Randomly selected with equal probability:
+(1) Same MMSI, different trajectory sample
+(2) Different MMSI, any sample
+Negative: Randomly selected from other classes with equal probability
+3.2 Training Pipeline
+Backbone + Prototype Head: shared weights
+Standard backpropagation per epoch
+No classification head and no accuracy computation during training.
+4. Testing Phase (Special Per-Epoch Evaluation)
+4.1 Prototype Library Construction
+For each class c:
+Collect all prototypes of this class from the training set
+Aggregate prototypes using KMeans (k=K) to generate K class behavior prototypes
+4.2 Single-Sample Prediction
+Given a test sample x, output its prototypes: Z = {z₁, ..., z_K}
+For each class c:
+Compute distance:
+D(x, c) = min || z_i − p_{c,j} ||₂
+where i = 1…K, j = 1…K
+Rule: All-to-all comparison (test prototype z_i ↔ all class prototypes p_{c,j})
+4.3 Final Classification
+Single sample: y = arg min D(x, c)
+(Directly assign to the class with the minimum distance; no voting)
+Per-MMSI vessel: Retain the voting mechanism
