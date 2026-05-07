@@ -100,10 +100,6 @@ Exact feature lists and class counts are documented in the README inside each ba
 
 ---
 
-Root-level notes in some folders (e.g. `模型说明.txt`) are supplementary and may be in Chinese.
-
----
-
 ## Citation
 
 If you use this codebase in academic work, please cite your associated paper or technical report once it is available, and acknowledge the dataset source for AIS data accordingly.
